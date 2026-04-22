@@ -1,0 +1,44 @@
+name: Sync to Dopl
+
+# Fires on every push to main and on manual dispatch. The job POSTs an
+# HMAC-signed request to Dopl's sync webhook; the engine then pulls the
+# latest tree from this repo and re-indexes into Supabase. Whole round
+# trip is sub-30s.
+#
+# Required repo secret:
+#   DOPL_SYNC_SECRET — shared with the engine's KNOWLEDGE_PACK_SYNC_SECRET
+#                      env var. Generate with: openssl rand -hex 32
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: POST sync webhook
+        env:
+          DOPL_SYNC_SECRET: ${{ secrets.DOPL_SYNC_SECRET }}
+          DOPL_URL: https://usedopl.com
+          PACK_ID: rokid
+        run: |
+          if [ -z "$DOPL_SYNC_SECRET" ]; then
+            echo "::error::DOPL_SYNC_SECRET repo secret is not set"
+            exit 1
+          fi
+
+          # HMAC-SHA256 over the empty body. The engine's verifyHmac()
+          # accepts the same digest format GitHub itself uses.
+          SIG="sha256=$(printf '' | openssl dgst -sha256 -hmac "$DOPL_SYNC_SECRET" | awk '{print $2}')"
+
+          echo "Posting to $DOPL_URL/api/knowledge/packs/$PACK_ID/sync"
+
+          curl -sS -X POST \
+            --fail-with-body \
+            -H "X-Dopl-Signature: $SIG" \
+            -H "Content-Type: application/json" \
+            -d '' \
+            "$DOPL_URL/api/knowledge/packs/$PACK_ID/sync"
+          echo
