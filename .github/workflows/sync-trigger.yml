@@ -21,7 +21,7 @@ jobs:
       - name: POST sync webhook
         env:
           DOPL_SYNC_SECRET: ${{ secrets.DOPL_SYNC_SECRET }}
-          DOPL_URL: https://usedopl.com
+          DOPL_URL: https://www.usedopl.com
           PACK_ID: rokid
         run: |
           if [ -z "$DOPL_SYNC_SECRET" ]; then
